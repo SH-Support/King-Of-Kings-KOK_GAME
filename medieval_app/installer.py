@@ -12,7 +12,7 @@ import secrets
 import time
 from urllib.parse import urlparse
 
-from .config import load
+from .config import get_value, load
 from .db import connect, initialize
 
 PAGE = r"""<!doctype html>
@@ -108,7 +108,7 @@ def register_installer(app):
     def target():
         if os.getenv("RAILWAY_ENVIRONMENT") or os.getenv("RAILWAY_PROJECT_ID"):
             return "Railway"
-        if os.getenv("PUBLIC_BASE_URL") or os.getenv("CPANEL") or os.getenv("PASSENGER_APP_ENV"):
+        if get_value("PUBLIC_BASE_URL") or os.getenv("CPANEL") or os.getenv("PASSENGER_APP_ENV"):
             return "cPanel / Shared Hosting"
         return "Python hosting"
 
@@ -139,8 +139,8 @@ def register_installer(app):
     def status():
         s = load()
         cpanel = target().startswith("cPanel")
-        base = (os.getenv("PUBLIC_BASE_URL") or "").strip()
-        web_ready = (not cpanel) or (base.startswith("https://") and len(os.getenv("CPANEL_CRON_SECRET", "")) >= 32)
+        base = get_value("PUBLIC_BASE_URL")
+        web_ready = (not cpanel) or (base.startswith("https://") and len(get_value("CPANEL_CRON_SECRET")) >= 32)
         return jsonify({
             "csrf": csrf_token(), "locked": is_locked(), "target": target(),
             "targetLabel": target(), "runtime": True,
@@ -234,8 +234,8 @@ def register_installer(app):
                 raise RuntimeError("Telegram did not return a valid bot identity.")
             results["telegram"] = {"ok": True, "message": "VALID", "detail": "Telegram Bot API authentication successful."}
             if target().startswith("cPanel"):
-                base = (os.getenv("PUBLIC_BASE_URL") or "").strip()
-                secret = (os.getenv("CPANEL_CRON_SECRET") or "").strip()
+                base = (get_value("PUBLIC_BASE_URL")).strip()
+                secret = get_value("CPANEL_CRON_SECRET")
                 parsed = urlparse(base)
                 if parsed.scheme != "https" or not parsed.netloc or len(secret) < 32:
                     raise RuntimeError("cPanel requires HTTPS PUBLIC_BASE_URL and CPANEL_CRON_SECRET (32+ characters).")
