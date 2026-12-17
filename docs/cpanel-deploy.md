@@ -56,6 +56,14 @@ cd ~/public_html/King-Of-Kings-KOK_GAME-main
 
 ## ۵. راه‌اندازی از طریق وب
 
+پس از Restart اولیه، کلید یک‌بارۀ نصب را از فایل خصوصی دریافت کن:
+
+```bash
+cat ~/.kok_game/install.key
+```
+
+این کلید را فقط در فرم نصب‌کننده وارد کن؛ آن را برای کسی ارسال نکن. بعد از تأیید موفق، کلید نصب حذف می‌شود.
+
 هیچ‌کدام از متغیرهای `BOT_TOKEN`، `DATABASE_URL`، `OWNER_TELEGRAM_ID` یا کلیدهای امنیتی را لازم نیست دستی در Environment Variables وارد کنی.
 
 1. برنامه Python را Restart کن.
