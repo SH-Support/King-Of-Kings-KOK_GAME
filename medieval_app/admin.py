@@ -20,6 +20,7 @@ import os
 import secrets
 from pathlib import Path
 from urllib.request import Request as URLRequest, urlopen
+from .installer import register_installer
 
 
 SHELL = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فرماندهی کل | پنل مدیریت</title>
@@ -737,6 +738,7 @@ def create_app(bot=None):
     s = load()
     app = Flask(__name__)
     app.secret_key = s.session_secret
+    app.config['KOK_INSTALLER_BOT'] = bot
     app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
     public_url = (os.getenv("PUBLIC_BASE_URL") or "").strip().lower()
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
@@ -1557,4 +1559,5 @@ def create_app(bot=None):
             c.execute("INSERT INTO kok_settings(key,value) VALUES('international_channel_id',%s) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value", (channel_id,))
             audit(c, "international_channel.update", {"channel_id": channel_id})
         return redirect("/?tab=settings&notice=" + __import__("urllib.parse", fromlist=["quote"]).quote("کانال بین‌المللی ذخیره شد."))
+    register_installer(app)
     return app
