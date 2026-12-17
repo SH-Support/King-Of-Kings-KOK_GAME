@@ -74,7 +74,16 @@ curl -fsS -X POST -H 'X-KOK-Cron-Key: YOUR_CRON_SECRET' https://your-domain.exam
 
 ## ۵. به‌روزرسانی سورس از آخرین نسخه
 
-فایل‌های `update_cpanel.py` و `update_cpanel.sh` در ریشه پروژه قرار دارند. پس از ورود به پوشه پروژه، اجرا کنید:
+برای اولین اجرا، اگر فایل‌های به‌روزرسانی هنوز روی هاست نیستند، آن‌ها را مستقیماً از مخزن رسمی دریافت کنید:
+
+```bash
+cd ~/king-of-kings
+curl -fsSL https://raw.githubusercontent.com/SH-Support/King-Of-Kings-KOK_GAME/main/update_cpanel.py -o update_cpanel.py
+curl -fsSL https://raw.githubusercontent.com/SH-Support/King-Of-Kings-KOK_GAME/main/update_cpanel.sh -o update_cpanel.sh
+bash update_cpanel.sh
+```
+
+در دفعات بعد، فقط همین فرمان کافی است:
 
 ```bash
 cd ~/king-of-kings
