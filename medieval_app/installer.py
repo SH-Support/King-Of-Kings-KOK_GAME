@@ -6,8 +6,10 @@ through Railway Variables or cPanel Setup Python App.
 from flask import Blueprint, current_app, jsonify, render_template_string, request, session
 from functools import wraps
 import hmac
+import hashlib
 import os
 import secrets
+import time
 from urllib.parse import urlparse
 
 from .config import load
@@ -42,6 +44,7 @@ button{border:0;border-radius:11px;padding:13px 18px;font:inherit;font-weight:70
 <div class="row"><span class="label">HTTPS / Webhook setup</span><span class="state" id="https">در انتظار بررسی</span></div>
 </div>
 <div class="notice" data-fa="پیش‌نیازها: BOT_TOKEN، OWNER_TELEGRAM_ID، DATABASE_URL و WEB_ADMIN_SESSION_SECRET. در cPanel متغیرهای PUBLIC_BASE_URL و CPANEL_CRON_SECRET نیز لازم هستند." data-en="Required: BOT_TOKEN, OWNER_TELEGRAM_ID, DATABASE_URL and WEB_ADMIN_SESSION_SECRET. cPanel also requires PUBLIC_BASE_URL and CPANEL_CRON_SECRET.">پیش‌نیازها: BOT_TOKEN، OWNER_TELEGRAM_ID، DATABASE_URL و WEB_ADMIN_SESSION_SECRET.</div>
+<div class="panel"><div class="label" data-fa="تأیید هویت مدیر اصلی" data-en="Owner verification">تأیید هویت مدیر اصلی</div><div class="notice" data-fa="برای جلوگیری از نصب یا قفل‌کردن غیرمجاز، کد تأیید به گفت‌وگوی خصوصی ربات با مدیر اصلی ارسال می‌شود." data-en="To prevent unauthorized installation or locking, a verification code will be sent to the owner through the bot.">برای جلوگیری از نصب غیرمجاز، کد تأیید به مدیر ارسال می‌شود.</div><div class="actions"><button class="secondary" id="sendCode" data-fa="ارسال کد تأیید" data-en="Send verification code">ارسال کد تأیید</button></div><div id="verifyBox" class="hidden"><input id="ownerCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="کد ۶ رقمی / 6-digit code" style="width:100%;margin-top:12px;padding:13px;border-radius:10px;background:#0d0c0c;border:1px solid #49372d;color:#f2e8dc"><button class="primary" id="verifyCode" style="width:100%;margin-top:10px" data-fa="تأیید مدیر و ادامه" data-en="Verify owner and continue">تأیید مدیر و ادامه</button></div></div>
 <div class="actions"><button class="primary" id="next1" data-fa="بررسی اتصال‌ها ←" data-en="Check connections →">بررسی اتصال‌ها ←</button></div>
 </section>
 <section id="screen2" class="hidden">
@@ -84,7 +87,7 @@ function log(s){$('log').textContent+='\\n'+s;$('log').scrollTop=$('log').scroll
 async function api(path){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Request failed');return j}
 async function init(){try{const r=await fetch('/install/api/status');const j=await r.json();csrf=j.csrf;targetName=j.target;$('target').textContent=j.targetLabel;$('runtime').textContent=j.runtime?'Ready':'Missing';$('env').textContent=j.configured?'Configured':'Missing';$('https').textContent=j.webReady?'Ready':'Needs configuration';if(j.locked){$('screen1').classList.add('hidden');document.querySelector('.steps').classList.add('hidden');$('locked').classList.remove('hidden')}}catch(e){$('target').textContent='Unavailable'}}
 $('faBtn').onclick=()=>tr('fa');$('enBtn').onclick=()=>tr('en');
-$('next1').onclick=()=>{show(2);$('log').textContent='Starting preflight checks...';runChecks()};
+async function sendOwnerCode(){try{const j=await api('/install/api/send-code');$('verifyBox').classList.remove('hidden');$('sendCode').disabled=true;$('sendCode').textContent=(document.documentElement.lang==='fa'?'کد ارسال شد':'Code sent');alert(j.message)}catch(e){alert(e.message)}}$('sendCode').onclick=sendOwnerCode;$('verifyCode').onclick=async()=>{try{const r=await fetch('/install/api/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf,code:$('ownerCode').value.trim()})});const j=await r.json();if(!r.ok)throw new Error(j.error||'Verification failed');show(2);$('log').textContent='Owner verified. Starting preflight checks...';runChecks()}catch(e){alert(e.message)}};$('next1').onclick=()=>{if(!$('verifyBox').classList.contains('hidden'))return;sendOwnerCode()};
 async function runChecks(){$('next1').disabled=true;try{const j=await api('/install/api/check');state('dbcheck',j.database.ok,j.database.message);state('botcheck',j.telegram.ok,j.telegram.message);state('modecheck',j.runtime.ok,j.runtime.message);log(j.database.detail);log(j.telegram.detail);log(j.runtime.detail);$('next2').disabled=!(j.database.ok&&j.telegram.ok&&j.runtime.ok)}catch(e){log('ERROR: '+e.message);$('next2').disabled=true}}
 $('back2').onclick=()=>show(1);$('next2').onclick=()=>show(3);$('back3').onclick=()=>show(2);
 $('runInstall').onclick=async()=>{const b=$('runInstall');b.disabled=true;try{const j=await api('/install/api/run');state('schemaState',true,'READY');state('lockState',true,'LOCKED');$('finalTarget').textContent=j.target;$('cronNotice').textContent=j.notice||'';show(4)}catch(e){state('schemaState',false,'FAILED');log('INSTALL ERROR: '+e.message);b.disabled=false;alert(e.message)}};
@@ -145,9 +148,73 @@ def register_installer(app):
             "webReady": web_ready,
         })
 
+    @bp.post("/install/api/send-code")
+    def send_code():
+        payload = request.get_json(silent=True) or {}
+        supplied = str(payload.get("csrf") or "")
+        expected = str(session.get("kok_install_csrf") or "")
+        if not expected or not hmac.compare_digest(supplied, expected):
+            return jsonify({"error": "Invalid session. Refresh the page and try again."}), 403
+        if is_locked():
+            return jsonify({"error": "Installer is already locked."}), 423
+        now = int(time.time())
+        window = int(session.get("kok_install_code_window") or 0)
+        sends = int(session.get("kok_install_code_sends") or 0)
+        if now - window > 900:
+            window, sends = now, 0
+        if sends >= 3:
+            return jsonify({"error": "Too many verification requests. Try again in 15 minutes."}), 429
+        try:
+            s = load()
+            bot = current_app.config.get("KOK_INSTALLER_BOT")
+            if bot is None:
+                import telebot
+                bot = telebot.TeleBot(s.token, parse_mode="HTML", threaded=False)
+            code = str(secrets.randbelow(900000) + 100000)
+            bot.send_message(s.owner_id, "🔐 <b>کد تأیید نصب شاه شاهان</b>\n\nکد یک‌بارمصرف شما:\n<code>" + code + "</code>\n\nاعتبار: ۵ دقیقه")
+            session["kok_install_otp_hash"] = hashlib.sha256((code + s.session_secret).encode("utf-8")).hexdigest()
+            session["kok_install_otp_expiry"] = now + 300
+            session["kok_install_otp_attempts"] = 0
+            session["kok_install_code_window"] = window
+            session["kok_install_code_sends"] = sends + 1
+            return jsonify({"ok": True, "message": "A one-time code was sent to the owner account."})
+        except Exception:
+            current_app.logger.exception("Installer owner verification code could not be sent")
+            return jsonify({"error": "Could not send verification code. Check bot access and server logs."}), 503
+
+    @bp.post("/install/api/verify")
+    def verify_owner():
+        payload = request.get_json(silent=True) or {}
+        supplied_csrf = str(payload.get("csrf") or "")
+        expected_csrf = str(session.get("kok_install_csrf") or "")
+        if not expected_csrf or not hmac.compare_digest(supplied_csrf, expected_csrf):
+            return jsonify({"error": "Invalid session. Refresh the page and try again."}), 403
+        if is_locked():
+            return jsonify({"error": "Installer is already locked."}), 423
+        now = int(time.time())
+        expiry = int(session.get("kok_install_otp_expiry") or 0)
+        attempts = int(session.get("kok_install_otp_attempts") or 0)
+        if now > expiry or attempts >= 5:
+            session.pop("kok_install_otp_hash", None)
+            return jsonify({"error": "Verification code expired or too many attempts. Request a new code."}), 401
+        code = str(payload.get("code") or "").strip()
+        if not code.isdigit() or len(code) != 6:
+            return jsonify({"error": "Enter the 6-digit verification code."}), 400
+        s = load()
+        digest = hashlib.sha256((code + s.session_secret).encode("utf-8")).hexdigest()
+        if not hmac.compare_digest(digest, str(session.get("kok_install_otp_hash") or "")):
+            session["kok_install_otp_attempts"] = attempts + 1
+            return jsonify({"error": "Verification code is incorrect."}), 401
+        session["kok_install_verified"] = True
+        session.pop("kok_install_otp_hash", None)
+        session.pop("kok_install_otp_expiry", None)
+        return jsonify({"ok": True})
+
     @bp.post("/install/api/check")
     @guarded
     def check():
+        if not session.get("kok_install_verified"):
+            return jsonify({"error": "Verify the project owner before continuing."}), 401
         results = {
             "database": {"ok": False, "message": "FAILED", "detail": "PostgreSQL connection failed."},
             "telegram": {"ok": False, "message": "FAILED", "detail": "Telegram API check failed."},
@@ -188,6 +255,8 @@ def register_installer(app):
     @bp.post("/install/api/run")
     @guarded
     def run_install():
+        if not session.get("kok_install_verified"):
+            return jsonify({"error": "Verify the project owner before continuing."}), 401
         try:
             s = load()
             with connect() as conn:
