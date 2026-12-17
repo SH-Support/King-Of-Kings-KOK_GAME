@@ -55,6 +55,7 @@ class PrivateConfigTests(unittest.TestCase):
                 self.assertIn("DATABASE_URL".encode(), response.data)
                 self.assertIn("OWNER_TELEGRAM_ID".encode(), response.data)
                 self.assertTrue((Path(directory) / "bootstrap.key").exists())
+                self.assertTrue((Path(directory) / "install.key").exists())
 
 
 if __name__ == "__main__":
