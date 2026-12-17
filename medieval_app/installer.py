@@ -267,8 +267,8 @@ def register_installer(app):
                 bot = telebot.TeleBot(s.token, parse_mode="HTML", threaded=False)
             bot.get_me()
             if target().startswith("cPanel"):
-                base = (os.getenv("PUBLIC_BASE_URL") or "").strip()
-                secret = (os.getenv("CPANEL_CRON_SECRET") or "").strip()
+                base = get_value("PUBLIC_BASE_URL")
+                secret = get_value("CPANEL_CRON_SECRET")
                 parsed = urlparse(base)
                 if parsed.scheme != "https" or not parsed.netloc or len(secret) < 32:
                     raise RuntimeError("Set valid HTTPS PUBLIC_BASE_URL and CPANEL_CRON_SECRET (32+ characters).")
