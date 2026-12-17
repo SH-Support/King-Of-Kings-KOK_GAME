@@ -8,7 +8,7 @@
 
 ## نصب روی هاست cPanel
 
-راهنمای استقرار با Telegram Webhook، Passenger و Cron Jobs در [docs/cpanel-deploy.md](docs/cpanel-deploy.md) قرار دارد. برای دریافت آخرین سورس شاخه `main` روی هاست، از `bash update_cpanel.sh` استفاده کنید.
+راهنمای استقرار با ریشه دامنه و Python App روی `public_html`، Telegram Webhook، Passenger و Cron Jobs در [docs/cpanel-deploy.md](docs/cpanel-deploy.md) قرار دارد. پس از استخراج ZIP داخل `public_html`، اسکریپت `prepare_cpanel_public_html.py` سورس را با پشتیبان‌گیری امن به ریشه `public_html` منتقل می‌کند. به‌روزرسانی‌های بعدی با `bash update_cpanel.sh` از همان ریشه انجام می‌شوند.
 
 ## اجرا
 
