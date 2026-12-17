@@ -135,6 +135,8 @@ def load():
             raise ConfigurationError(
                 "BOT_TOKEN, DATABASE_URL, OWNER_TELEGRAM_ID and WEB_ADMIN_SESSION_SECRET are required"
             )
+    if len(secret) < 32:
+        raise ValueError("WEB_ADMIN_SESSION_SECRET must be at least 32 characters")
     if database_ssl not in ("auto", "true", "1", "require", "false", "0", "disable"):
         raise ValueError("DATABASE_SSL must be auto, require, or disable")
     return Settings(token, db, int(owner), int(os.getenv("PORT", "3000")),
