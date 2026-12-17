@@ -10,7 +10,7 @@ The installer keeps the selected royal dark theme, crown mark, wordmark, compact
 
 ## First run on cPanel
 
-When no runtime configuration exists, Passenger serves a first-run setup page before importing the main bot application. Enter these values directly in the installer:
+When no runtime configuration exists, Passenger serves a first-run setup page before importing the main bot application. The first-run page requires the one-time access key from `~/.kok_game/install.key` to prevent an unauthenticated visitor from claiming the public installer. Read it in the cPanel terminal, enter it in the installer, then enter these values:
 
 - Telegram bot token
 - Numeric owner Telegram ID
@@ -25,7 +25,7 @@ The following values are generated automatically:
 - `CPANEL_CRON_SECRET`
 - `PUBLIC_BASE_URL` (derived from the HTTPS installer request)
 
-On cPanel, configuration is stored in `~/.kok_game/config.json`, outside the public web root, with restrictive directory/file permissions. Pending verification data and the bootstrap signing key are also stored outside `public_html`. The app requests a Passenger restart after the configuration is saved.
+On cPanel, configuration is stored in `~/.kok_game/config.json`, outside the public web root, with restrictive directory/file permissions. Pending verification data, the one-time installer key and the bootstrap signing key are also stored outside `public_html`. The one-time key and bootstrap key are deleted after successful configuration. The app requests a Passenger restart after the configuration is saved.
 
 No manual Environment Variables are required for the cPanel first-run flow. Railway continues to use Railway Variables because Railway controls its service environment.
 
