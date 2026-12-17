@@ -176,7 +176,7 @@ def create_bootstrap_app():
             _write_pending(pending_path, pending)
             return jsonify({"ok": True, "message": "اتصال دیتابیس و ربات تأیید شد؛ کد شش‌رقمی به تلگرام مدیر ارسال شد."})
         except Exception:
-            app.logger.exception("Initial cPanel configuration validation failed")
+            app.logger.warning("Initial cPanel configuration validation failed (%s)", type(__import__("sys").exc_info()[1]).__name__)
             return jsonify({"error": "بررسی اتصال یا ارسال کد ناموفق بود. توکن، دسترسی مدیر و اطلاعات دیتابیس را بررسی کن."}), 400
 
     @app.post("/install/bootstrap/verify")
