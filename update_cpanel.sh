@@ -6,6 +6,8 @@ PYTHON=""
 
 if [[ -n "${VIRTUAL_ENV:-}" && -x "${VIRTUAL_ENV}/bin/python" ]]; then
   PYTHON="${VIRTUAL_ENV}/bin/python"
+elif [[ -x "${HOME}/virtualenv/public_html/3.11/bin/python" ]]; then
+  PYTHON="${HOME}/virtualenv/public_html/3.11/bin/python"
 elif [[ -x "${HOME}/virtualenv/king-of-kings/3.11/bin/python" ]]; then
   PYTHON="${HOME}/virtualenv/king-of-kings/3.11/bin/python"
 elif command -v python3 >/dev/null 2>&1; then
