@@ -2,6 +2,10 @@
 
 نسخه مستقل Python برای بازی مدیریتی و استراتژیک چندنفره در تلگرام، همراه پنل وب مدیریت مالک.
 
+## نصب‌کننده تحت وب
+
+پس از استقرار برنامه، نصب‌کننده اختصاصی در مسیر `https://YOUR-DOMAIN/install/` در دسترس است. راهنمای محیط‌ها، مراحل نصب و نکات امنیتی در [docs/web-installer.md](docs/web-installer.md) قرار دارد.
+
 ## نصب روی هاست cPanel
 
 راهنمای استقرار با Telegram Webhook، Passenger و Cron Jobs در [docs/cpanel-deploy.md](docs/cpanel-deploy.md) قرار دارد. برای دریافت آخرین سورس شاخه `main` روی هاست، از `bash update_cpanel.sh` استفاده کنید.
