@@ -1,7 +1,7 @@
 """Guided, one-time web installer for King of Kings.
 
-Runtime secrets are never accepted or displayed in the browser. Configure them
-through Railway Variables or cPanel Setup Python App.
+On cPanel, first-run credentials are saved by the bootstrap wizard to a private
+file outside the public web root. Railway continues to use Railway Variables.
 """
 from flask import Blueprint, current_app, jsonify, render_template_string, request, session
 from functools import wraps
@@ -11,6 +11,8 @@ import os
 import secrets
 import time
 from urllib.parse import urlparse
+from pathlib import Path
+import sys
 
 from .config import get_value, load
 from .db import connect, initialize
@@ -282,12 +284,15 @@ def register_installer(app):
                     "INSERT INTO kok_audit(actor,action,detail) VALUES(%s,'installer.completed',%s::jsonb)",
                     (s.owner_id, '{"source":"web-installer","mode":"guided"}'),
                 )
-            notice = (
-                "Create a cPanel Cron Job to POST /internal/cron every minute; use the same CPANEL_CRON_SECRET. "
-                "See docs/cpanel-deploy.md."
-                if target().startswith("cPanel")
-                else "Keep Railway Variables configured and verify a successful deployment. Railway continues to use polling."
-            )
+            if target().startswith("cPanel"):
+                cron_script = Path(__file__).resolve().parents[1] / "cpanel_cron.py"
+                cron_command = f"{sys.executable} {cron_script}"
+                notice = (
+                    "در cPanel یک Cron Job با اجرای هر دقیقه بساز و دستور زیر را عیناً قرار بده:\\n"
+                    + cron_command
+                )
+            else:
+                notice = "Keep Railway Variables configured and verify a successful deployment. Railway continues to use polling."
             return jsonify({"ok": True, "target": target(), "notice": notice})
         except Exception as exc:
             current_app.logger.exception("Guided installer failed")
