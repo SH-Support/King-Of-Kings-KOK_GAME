@@ -8,7 +8,7 @@ from .db import (
     EQUIPMENT_UNITS, EQUIPMENT_EMOJI, resource_label, unit_label, building_label,
     resource_unit, unit_count_unit, resource_sort_key, resource_importance, unit_sort_key, equipment_sort_key, seed_player,
 )
-from .config import load
+from .config import get_value, load
 from .backup import BackupError, create_backup, decode_backup, restore_backup, backup_directory, save_backup, list_backups
 import base64
 import hashlib
@@ -740,7 +740,7 @@ def create_app(bot=None):
     app.secret_key = s.session_secret
     app.config['KOK_INSTALLER_BOT'] = bot
     app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
-    public_url = (os.getenv("PUBLIC_BASE_URL") or "").strip().lower()
+    public_url = get_value("PUBLIC_BASE_URL").lower()
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=not public_url.startswith("http://"),
                       PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
@@ -868,7 +868,7 @@ def create_app(bot=None):
     def internal_cron():
         if bot is None:
             return {"status": "bot_unavailable"}, 503
-        cron_secret = (os.getenv("CPANEL_CRON_SECRET") or "").strip()
+        cron_secret = get_value("CPANEL_CRON_SECRET")
         supplied = request.headers.get("X-KOK-Cron-Key", "")
         if not cron_secret or not hmac.compare_digest(supplied, cron_secret):
             abort(403)
@@ -957,7 +957,7 @@ def create_app(bot=None):
                     # Previous code used WEB_ADMIN_SESSION_SECRET, falling back
                     # to BOT_TOKEN only if the former was absent.
                     secrets_to_try = [s.session_secret]
-                    old_bot_token = (os.getenv("BOT_TOKEN") or "").strip()
+                    old_bot_token = get_value("BOT_TOKEN")
                     if old_bot_token and old_bot_token != s.session_secret:
                         secrets_to_try.append(old_bot_token)
                     for old_secret in secrets_to_try:
