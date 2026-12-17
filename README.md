@@ -2,6 +2,10 @@
 
 نسخه مستقل Python برای بازی مدیریتی و استراتژیک چندنفره در تلگرام، همراه پنل وب مدیریت مالک.
 
+## نصب روی هاست cPanel
+
+راهنمای استقرار با Telegram Webhook، Passenger و Cron Jobs در [docs/cpanel-deploy.md](docs/cpanel-deploy.md) قرار دارد. برای دریافت آخرین سورس شاخه `main` روی هاست، از `bash update_cpanel.sh` استفاده کنید.
+
 ## اجرا
 
 - Python 3.11+
