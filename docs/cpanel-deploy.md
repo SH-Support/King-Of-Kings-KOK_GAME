@@ -1,115 +1,86 @@
-# نصب و به‌روزرسانی روی cPanel با ریشه public_html
+# نصب شاه شاهان روی cPanel با نصب‌کننده وب
 
-این روش برای هاست اشتراکی دارای **Setup Python App**، Python 3.11، Passenger، PostgreSQL و Cron Jobs طراحی شده است. در این چیدمان، ریشه دامنه و ریشه برنامه Python هر دو روی `public_html` قرار می‌گیرند؛ بنابراین آدرس نصب‌کننده مستقیماً `https://YOUR-DOMAIN/install/` خواهد بود.
+این روش برای هاست دارای Setup Python App، Python 3.11، Passenger و PostgreSQL است. ریشه برنامه Passenger باید خارج از `public_html` باشد؛ بعضی میزبان‌ها انتخاب `public_html` را به‌عنوان Application root ممنوع می‌کنند.
 
-## ۱. استخراج ZIP و انتقال امن سورس به public_html
+## ۱. فایل‌های پروژه
 
-فایل ZIP شاخه `main` را در `public_html` استخراج کنید. ابتدا پوشه‌ای مانند `King-Of-Kings-KOK_GAME-main` ساخته می‌شود. سپس از Terminal اجرا کنید:
+ZIP شاخه `main` را داخل `public_html` استخراج کن. پوشه سورس نمونه:
 
-```bash
-cd ~/public_html/King-Of-Kings-KOK_GAME-main
-python3 prepare_cpanel_public_html.py
+```
+~/public_html/King-Of-Kings-KOK_GAME-main
 ```
 
-این اسکریپت فایل‌های پروژه را به ریشه `public_html` کپی می‌کند، فایل‌های هم‌نام قبلی را بیرون از web root در `~/.kok-public-html-backups/` پشتیبان می‌گیرد و فایل‌های محرمانه، `.htaccess` موجود و تنظیمات Passenger را بازنویسی نمی‌کند. پوشه استخراج‌شده را فعلاً حذف نکنید.
+فایل‌های سورس را حذف یا به پوشه دیگری منتقل نکن.
 
-## ۲. ساخت Python App روی public_html
+## ۲. ساخت Python App
 
-در cPanel وارد **Setup Python App** شوید و برنامه را با این مشخصات بسازید یا تنظیم کنید:
+در cPanel > Setup Python App:
 
 - Python version: `3.11`
-- Application root: `public_html`
-- Application URL: دامنه موردنظر با مسیر `/` (ریشه دامنه)
+- Application root: `kok_game`  (داخل Home و بیرون public_html)
+- Application URL: دامنه اصلی با مسیر `/`
 - Startup file: `passenger_wsgi.py`
 - Entry point: `application`
 
-همچنین در بخش **Domains** بررسی کنید Document Root دامنه روی `public_html` باشد.
+پس از ایجاد برنامه، مسیر virtualenv نمایش داده می‌شود. در این راهنما مسیر نمونه آن `~/virtualenv/kok_game/3.11` است.
 
-**مهم:** فایل `.htaccess` مربوط به Passenger را خود cPanel هنگام ساخت Python App مدیریت/ایجاد می‌کند. فایل `.htaccess` را با نمونه‌های PHP یا فایل Mirza جایگزین نکنید؛ آن قواعد بازنویسی برای برنامه PHP میرزا هستند و جایگزین تنظیمات Passenger نیستند.
+## ۳. اتصال Passenger به سورس
 
-## ۳. نصب وابستگی‌ها
+فایل `~/kok_game/passenger_wsgi.py` باید wrapper زیر را داشته باشد. اگر نام پوشه استخراج‌شده متفاوت است، فقط مقدار `PROJECT` را مطابق مسیر واقعی تغییر بده:
 
-بعد از ساخت برنامه، cPanel مسیر virtualenv را در صفحه Setup Python App نمایش می‌دهد. از همان مسیر استفاده کنید. نمونه متداول برای Application root برابر `public_html`:
+```python
+import imp
+import os
+import sys
+
+PROJECT = os.path.expanduser("~/public_html/King-Of-Kings-KOK_GAME-main")
+if PROJECT not in sys.path:
+    sys.path.insert(0, PROJECT)
+
+ENTRY = os.path.join(PROJECT, "passenger_wsgi.py")
+wsgi = imp.load_source("kok_project_wsgi", ENTRY)
+application = wsgi.application
+```
+
+فایل `.htaccess` مدیریت‌شده توسط CloudLinux/Passenger را با نسخه PHP جایگزین نکن. Application root را هم روی `public_html` قرار نده.
+
+## ۴. نصب وابستگی‌ها
+
+از مسیر واقعی virtualenv نمایش‌داده‌شده در cPanel استفاده کن:
 
 ```bash
-source ~/virtualenv/public_html/3.11/bin/activate
-cd ~/public_html
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+cd ~/public_html/King-Of-Kings-KOK_GAME-main
+~/virtualenv/kok_game/3.11/bin/python -m pip install --upgrade pip
+~/virtualenv/kok_game/3.11/bin/python -m pip install -r requirements.txt
 ```
 
-اگر نام یا مسیر virtualenv در cPanel متفاوت بود، دقیقاً همان مسیر نمایش‌داده‌شده در صفحه را جایگزین کنید.
+## ۵. راه‌اندازی از طریق وب
 
-## ۴. متغیرهای محیطی
+هیچ‌کدام از متغیرهای `BOT_TOKEN`، `DATABASE_URL`، `OWNER_TELEGRAM_ID` یا کلیدهای امنیتی را لازم نیست دستی در Environment Variables وارد کنی.
 
-در صفحه **Setup Python App** این متغیرها را تنظیم کنید:
+1. برنامه Python را Restart کن.
+2. آدرس `https://YOUR-DOMAIN/install/` را باز کن.
+3. توکن ربات، شناسه عددی مدیر و آدرس PostgreSQL را در فرم نصب‌کننده وارد کن.
+4. حالت SSL دیتابیس را انتخاب کن. برای PostgreSQL محلی که SSL ندارد، گزینه «غیرفعال» را انتخاب کن.
+5. نصب‌کننده اتصال دیتابیس و Telegram Bot API را بررسی می‌کند و کد یک‌بارمصرف به مدیر می‌فرستد.
+6. کد را وارد و تنظیمات را تأیید کن.
 
-- `BOT_TOKEN`: توکن ربات
-- `OWNER_TELEGRAM_ID`: شناسه عددی مالک
-- `DATABASE_URL`: نشانی PostgreSQL
-- `WEB_ADMIN_SESSION_SECRET`: کلید تصادفی حداقل ۳۲ نویسه
-- `DATABASE_SSL=false`: اگر دیتابیس محلی هاست SSL پشتیبانی نمی‌کند
-- `PUBLIC_BASE_URL`: آدرس عمومی HTTPS، مانند `https://your-domain.example`
-- `CPANEL_CRON_SECRET`: کلید تصادفی مستقل و طولانی
+تنظیمات در فایل خصوصی `~/.kok_game/config.json` با دسترسی محدود ذخیره می‌شوند؛ این مسیر خارج از `public_html` است. کلید نشست و کلید Cron خودکار تولید می‌شوند. آدرس HTTPS از درخواست نصب‌کننده تشخیص داده می‌شود. پس از ذخیره، Passenger برای بارگذاری تنظیمات جدید Restart می‌شود.
 
-برای تولید کلیدهای تصادفی در Terminal:
+اگر صفحه اعلام کرد Restart لازم است، در Setup Python App یک بار Restart را بزن و دوباره `/install/` را باز کن. بعد از پیکربندی اولیه، نصب‌کننده اصلی و پنل مدیریت در دسترس خواهند بود.
 
-```bash
-openssl rand -hex 32
-```
+## ۶. Cron
 
-کلیدها را فقط در Environment Variables خود cPanel قرار دهید و در چت یا GitHub ارسال نکنید.
+در پایان نصب، خود نصب‌کننده دستور آماده اجرای `cpanel_cron.py` را نمایش می‌دهد. آن دستور را در cPanel > Cron Jobs با زمان‌بندی هر دقیقه ثبت کن. این اسکریپت همان فایل پیکربندی خصوصی را می‌خواند و نیازی به قراردادن توکن یا رمز دیتابیس در دستور Cron ندارد.
 
-## ۵. آماده‌سازی دیتابیس و راه‌اندازی
+## ۷. بررسی اجرا
 
-با فعال بودن virtualenv برنامه:
+- نصب‌کننده: `/install/`
+- سلامت برنامه: `/health`
+- Webhook تلگرام: `/telegram/webhook`
 
-```bash
-cd ~/public_html
-python cpanel_setup.py
-```
+برای یک توکن ربات فقط یک روش دریافت آپدیت فعال باشد. اگر Webhook این هاست فعال است، نمونه‌های Polling همان ربات را در Railway یا سرورهای دیگر متوقف کن.
 
-پس از موفقیت، در **Setup Python App** روی **RESTART** بزنید. Passenger فایل `passenger_wsgi.py` را از ریشه `public_html` اجرا می‌کند و Webhook تلگرام را روی مسیر زیر ثبت می‌کند:
+## ۸. به‌روزرسانی
 
-```
-https://your-domain.example/telegram/webhook
-```
-
-مسیر سلامت برنامه `/health` است و نصب‌کننده وب در `/install/` قرار دارد.
-
-**مهم:** برای یک توکن ربات، فقط یک روش دریافت به‌روزرسانی فعال باشد. وقتی Webhook هاست را فعال می‌کنید، نمونه‌های قبلی Polling همان ربات را در Railway یا سرورهای دیگر متوقف کنید.
-
-## ۶. تنظیم Cron
-
-در cPanel وارد **Cron Jobs** شوید و یک کار جدید با اجرای هر دقیقه بسازید:
-
-- Minute: `*`
-- Hour: `*`
-- Day: `*`
-- Month: `*`
-- Weekday: `*`
-
-فرمان زیر را وارد کنید و مقدار نمونه را با همان مقدار `CPANEL_CRON_SECRET` تنظیم‌شده در Environment Variables جایگزین کنید:
-
-```bash
-curl -fsS -X POST -H 'X-KOK-Cron-Key: YOUR_CRON_SECRET' https://your-domain.example/internal/cron >/dev/null 2>&1
-```
-
-این درخواست فقط با کلید محرمانه پذیرفته می‌شود. قفل PostgreSQL از اجرای هم‌زمان چند نوبت Cron جلوگیری می‌کند.
-
-## ۷. به‌روزرسانی سورس
-
-از این پس updater را از ریشه برنامه اجرا کنید:
-
-```bash
-cd ~/public_html
-bash update_cpanel.sh
-```
-
-اسکریپت آخرین commit شاخه `main` را دریافت می‌کند، فایل‌های سورس را به‌روزرسانی می‌کند، وابستگی‌های `requirements.txt` را نصب می‌کند و Passenger را با `tmp/restart.txt` برای راه‌اندازی مجدد علامت می‌زند. فایل‌های محرمانه، `.htaccess`، لاگ‌ها و داده‌های دیتابیس حفظ می‌شوند.
-
-## نکات مهم
-
-- اگر `/install/` هنوز ۴۰۴ می‌دهد، ابتدا مطمئن شوید Python App با Application root برابر `public_html` و Application URL برابر ریشه دامنه ساخته شده است.
-- کپی سورس یا موفقیت updater به‌تنهایی به معنی تست زنده ربات نیست؛ پس از راه‌اندازی، `/health` و سپس `/start` ربات را بررسی کنید.
-- پیش از به‌روزرسانی مهم، از PostgreSQL بکاپ مستقل بگیرید.
+اسکریپت `update_cpanel.sh` یا `update_cpanel.py` را از مسیر سورس اجرا کن. پیش از به‌روزرسانی مهم، از دیتابیس نسخه پشتیبان بگیر. فایل خصوصی `~/.kok_game/config.json` نباید داخل ZIP یا مخزن Git قرار بگیرد.
