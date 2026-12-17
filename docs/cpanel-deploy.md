@@ -1,24 +1,46 @@
-# نصب و به‌روزرسانی روی هاست cPanel
+# نصب و به‌روزرسانی روی cPanel با ریشه public_html
 
-این روش برای هاست اشتراکی دارای **Setup Python App**، Python 3.11، Passenger و Cron Jobs طراحی شده است. در این حالت Passenger پنل و Webhook تلگرام را سرو می‌کند و Cron کارهای اقتصاد و جنگ را به‌صورت کوتاه و زمان‌بندی‌شده اجرا می‌کند.
+این روش برای هاست اشتراکی دارای **Setup Python App**، Python 3.11، Passenger، PostgreSQL و Cron Jobs طراحی شده است. در این چیدمان، ریشه دامنه و ریشه برنامه Python هر دو روی `public_html` قرار می‌گیرند؛ بنابراین آدرس نصب‌کننده مستقیماً `https://YOUR-DOMAIN/install/` خواهد بود.
 
-## نصب‌کننده تحت وب
+## ۱. استخراج ZIP و انتقال امن سورس به public_html
 
-پس از استقرار سورس و راه‌اندازی Passenger، مسیر `https://YOUR-DOMAIN/install/` را باز کنید. نصب‌کننده کد تأیید را به مدیر اصلی تلگرام می‌فرستد، اتصال دیتابیس و توکن را بررسی می‌کند و سپس ساختار دیتابیس را به‌صورت امن آماده می‌کند. جزئیات در [راهنمای نصب‌کننده وب](web-installer.md) آمده است.
-
-## ۱. تنظیم برنامه Python
-
-در cPanel یک برنامه Python 3.11 بسازید و ریشه آن را روی پوشه پروژه قرار دهید. وابستگی‌ها را با ترمینال نصب کنید:
+فایل ZIP شاخه `main` را در `public_html` استخراج کنید. ابتدا پوشه‌ای مانند `King-Of-Kings-KOK_GAME-main` ساخته می‌شود. سپس از Terminal اجرا کنید:
 
 ```bash
-cd ~/king-of-kings
-source ~/virtualenv/king-of-kings/3.11/bin/activate
+cd ~/public_html/King-Of-Kings-KOK_GAME-main
+python3 prepare_cpanel_public_html.py
+```
+
+این اسکریپت فایل‌های پروژه را به ریشه `public_html` کپی می‌کند، فایل‌های هم‌نام قبلی را بیرون از web root در `~/.kok-public-html-backups/` پشتیبان می‌گیرد و فایل‌های محرمانه، `.htaccess` موجود و تنظیمات Passenger را بازنویسی نمی‌کند. پوشه استخراج‌شده را فعلاً حذف نکنید.
+
+## ۲. ساخت Python App روی public_html
+
+در cPanel وارد **Setup Python App** شوید و برنامه را با این مشخصات بسازید یا تنظیم کنید:
+
+- Python version: `3.11`
+- Application root: `public_html`
+- Application URL: دامنه موردنظر با مسیر `/` (ریشه دامنه)
+- Startup file: `passenger_wsgi.py`
+- Entry point: `application`
+
+همچنین در بخش **Domains** بررسی کنید Document Root دامنه روی `public_html` باشد.
+
+**مهم:** فایل `.htaccess` مربوط به Passenger را خود cPanel هنگام ساخت Python App مدیریت/ایجاد می‌کند. فایل `.htaccess` را با نمونه‌های PHP یا فایل Mirza جایگزین نکنید؛ آن قواعد بازنویسی برای برنامه PHP میرزا هستند و جایگزین تنظیمات Passenger نیستند.
+
+## ۳. نصب وابستگی‌ها
+
+بعد از ساخت برنامه، cPanel مسیر virtualenv را در صفحه Setup Python App نمایش می‌دهد. از همان مسیر استفاده کنید. نمونه متداول برای Application root برابر `public_html`:
+
+```bash
+source ~/virtualenv/public_html/3.11/bin/activate
+cd ~/public_html
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-نام پوشه و مسیر virtualenv را مطابق برنامه خودتان تنظیم کنید.
+اگر نام یا مسیر virtualenv در cPanel متفاوت بود، دقیقاً همان مسیر نمایش‌داده‌شده در صفحه را جایگزین کنید.
 
-## ۲. متغیرهای محیطی
+## ۴. متغیرهای محیطی
 
 در صفحه **Setup Python App** این متغیرها را تنظیم کنید:
 
@@ -26,39 +48,38 @@ pip install -r requirements.txt
 - `OWNER_TELEGRAM_ID`: شناسه عددی مالک
 - `DATABASE_URL`: نشانی PostgreSQL
 - `WEB_ADMIN_SESSION_SECRET`: کلید تصادفی حداقل ۳۲ نویسه
-- `DATABASE_SSL=false`: برای دیتابیس محلی هاست، در صورتی که SSL پشتیبانی نمی‌شود
+- `DATABASE_SSL=false`: اگر دیتابیس محلی هاست SSL پشتیبانی نمی‌کند
 - `PUBLIC_BASE_URL`: آدرس عمومی HTTPS، مانند `https://your-domain.example`
-- `CPANEL_CRON_SECRET`: یک کلید تصادفی مستقل و طولانی
+- `CPANEL_CRON_SECRET`: کلید تصادفی مستقل و طولانی
 
-برای ساخت کلیدهای تصادفی می‌توانید در Terminal اجرا کنید:
+برای تولید کلیدهای تصادفی در Terminal:
 
 ```bash
 openssl rand -hex 32
 ```
 
-خروجی را مستقیماً در فیلد متغیر مربوطه قرار دهید؛ کلیدها را در GitHub یا پیام عمومی منتشر نکنید.
+کلیدها را فقط در Environment Variables خود cPanel قرار دهید و در چت یا GitHub ارسال نکنید.
 
-## ۳. آماده‌سازی دیتابیس و راه‌اندازی
+## ۵. آماده‌سازی دیتابیس و راه‌اندازی
 
-اگر دیتابیس هنوز آماده نشده است، پس از تنظیم متغیرها، preflight پروژه را با همان virtualenv اجرا کنید:
+با فعال بودن virtualenv برنامه:
 
 ```bash
-cd ~/king-of-kings
-source ~/virtualenv/king-of-kings/3.11/bin/activate
+cd ~/public_html
 python cpanel_setup.py
 ```
 
-پس از موفقیت، به **Setup Python App** برگردید و برنامه را Restart کنید. آدرس `PUBLIC_BASE_URL` باید HTTPS معتبر داشته باشد؛ Passenger هنگام شروع، Webhook تلگرام را روی مسیر زیر ثبت می‌کند:
+پس از موفقیت، در **Setup Python App** روی **RESTART** بزنید. Passenger فایل `passenger_wsgi.py` را از ریشه `public_html` اجرا می‌کند و Webhook تلگرام را روی مسیر زیر ثبت می‌کند:
 
 ```
 https://your-domain.example/telegram/webhook
 ```
 
-مسیر `/health` برای بررسی در دسترس بودن برنامه است.
+مسیر سلامت برنامه `/health` است و نصب‌کننده وب در `/install/` قرار دارد.
 
 **مهم:** برای یک توکن ربات، فقط یک روش دریافت به‌روزرسانی فعال باشد. وقتی Webhook هاست را فعال می‌کنید، نمونه‌های قبلی Polling همان ربات را در Railway یا سرورهای دیگر متوقف کنید.
 
-## ۴. تنظیم Cron
+## ۶. تنظیم Cron
 
 در cPanel وارد **Cron Jobs** شوید و یک کار جدید با اجرای هر دقیقه بسازید:
 
@@ -68,46 +89,27 @@ https://your-domain.example/telegram/webhook
 - Month: `*`
 - Weekday: `*`
 
-فرمان زیر را وارد کنید و مقدار `YOUR_CRON_SECRET` را با همان مقدار `CPANEL_CRON_SECRET` که در متغیرهای برنامه ثبت کرده‌اید جایگزین کنید:
+فرمان زیر را وارد کنید و مقدار نمونه را با همان مقدار `CPANEL_CRON_SECRET` تنظیم‌شده در Environment Variables جایگزین کنید:
 
 ```bash
 curl -fsS -X POST -H 'X-KOK-Cron-Key: YOUR_CRON_SECRET' https://your-domain.example/internal/cron >/dev/null 2>&1
 ```
 
-این درخواست فقط با کلید محرمانه پذیرفته می‌شود. قفل PostgreSQL از اجرای هم‌زمان چند نوبت Cron جلوگیری می‌کند. اگر هاست شما حداقل فاصله اجرای Cron را بیشتر از یک دقیقه تعیین کرده است، همان محدودیت میزبان را رعایت کنید.
+این درخواست فقط با کلید محرمانه پذیرفته می‌شود. قفل PostgreSQL از اجرای هم‌زمان چند نوبت Cron جلوگیری می‌کند.
 
-## ۵. به‌روزرسانی سورس از آخرین نسخه
+## ۷. به‌روزرسانی سورس
 
-برای اولین اجرا، اگر فایل‌های به‌روزرسانی هنوز روی هاست نیستند، آن‌ها را مستقیماً از مخزن رسمی دریافت کنید:
+از این پس updater را از ریشه برنامه اجرا کنید:
 
 ```bash
-cd ~/king-of-kings
-curl -fsSL https://raw.githubusercontent.com/SH-Support/King-Of-Kings-KOK_GAME/main/update_cpanel.py -o update_cpanel.py
-curl -fsSL https://raw.githubusercontent.com/SH-Support/King-Of-Kings-KOK_GAME/main/update_cpanel.sh -o update_cpanel.sh
+cd ~/public_html
 bash update_cpanel.sh
 ```
 
-در دفعات بعد، فقط همین فرمان کافی است:
-
-```bash
-cd ~/king-of-kings
-bash update_cpanel.sh
-```
-
-اسکریپت آخرین commit شاخه `main` مخزن رسمی را دریافت می‌کند، فایل‌های سورس را به‌روزرسانی می‌کند، وابستگی‌های `requirements.txt` را نصب می‌کند و Passenger را با `tmp/restart.txt` برای راه‌اندازی مجدد علامت می‌زند.
-
-این اسکریپت فایل‌های تنظیمات محرمانه، فایل‌های لاگ، پوشه‌های بکاپ و داده‌های دیتابیس را جایگزین نمی‌کند. نسخه قبلی فایل‌های سورس که تغییر کرده‌اند در پوشه `.update-backups/` نگهداری می‌شود. با این حال، پیش از هر به‌روزرسانی مهم، از PostgreSQL بکاپ مستقل بگیرید.
-
-اگر فرمان `bash update_cpanel.sh` به‌دلیل مسیر Python خطا داد، ابتدا virtualenv برنامه را فعال کنید و سپس دوباره اجرا کنید:
-
-```bash
-source ~/virtualenv/king-of-kings/3.11/bin/activate
-python update_cpanel.py
-```
+اسکریپت آخرین commit شاخه `main` را دریافت می‌کند، فایل‌های سورس را به‌روزرسانی می‌کند، وابستگی‌های `requirements.txt` را نصب می‌کند و Passenger را با `tmp/restart.txt` برای راه‌اندازی مجدد علامت می‌زند. فایل‌های محرمانه، `.htaccess`، لاگ‌ها و داده‌های دیتابیس حفظ می‌شوند.
 
 ## نکات مهم
 
-- این روش به Cron Jobs و پشتیبانی هاست از درخواست HTTPS خروجی نیاز دارد.
-- اجرای موفق اسکریپت به‌روزرسانی، به معنی تست زنده تمام قابلیت‌های ربات نیست؛ پس از به‌روزرسانی، `/health` و سپس فرمان `/start` ربات را بررسی کنید.
-- اگر Webhook ثبت نشد، ابتدا مقدار `PUBLIC_BASE_URL`، اعتبار گواهی HTTPS و لاگ Passenger را بررسی کنید.
-- هرگز دو نمونه Polling یا یک Polling و یک Webhook را هم‌زمان برای یک توکن اجرا نکنید.
+- اگر `/install/` هنوز ۴۰۴ می‌دهد، ابتدا مطمئن شوید Python App با Application root برابر `public_html` و Application URL برابر ریشه دامنه ساخته شده است.
+- کپی سورس یا موفقیت updater به‌تنهایی به معنی تست زنده ربات نیست؛ پس از راه‌اندازی، `/health` و سپس `/start` ربات را بررسی کنید.
+- پیش از به‌روزرسانی مهم، از PostgreSQL بکاپ مستقل بگیرید.
