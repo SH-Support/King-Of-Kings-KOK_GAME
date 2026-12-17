@@ -1,4 +1,5 @@
 from flask import Flask, Response, request, session, redirect, url_for, render_template_string, abort, send_file
+import telebot
 from werkzeug.middleware.proxy_fix import ProxyFix
 from functools import wraps
 from datetime import datetime, timezone, timedelta
@@ -839,6 +840,43 @@ def create_app(bot=None):
     @app.get("/health")
     def health():
         return {"status": "ok", "service": "medieval-admin"}
+
+    @app.post("/telegram/webhook")
+    def telegram_webhook():
+        if bot is None:
+            return {"ok": False, "error": "bot_unavailable"}, 503
+        expected = hashlib.sha256(
+            (s.session_secret + ":telegram-webhook").encode("utf-8")
+        ).hexdigest()
+        supplied = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+        if not hmac.compare_digest(supplied, expected):
+            abort(403)
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            abort(400)
+        try:
+            update = telebot.types.Update.de_json(payload)
+            bot.process_new_updates([update])
+        except Exception:
+            app.logger.exception("Telegram webhook update processing failed")
+            return {"ok": False}, 500
+        return {"ok": True}
+
+    @app.post("/internal/cron")
+    def internal_cron():
+        if bot is None:
+            return {"status": "bot_unavailable"}, 503
+        cron_secret = (os.getenv("CPANEL_CRON_SECRET") or "").strip()
+        supplied = request.headers.get("X-KOK-Cron-Key", "")
+        if not cron_secret or not hmac.compare_digest(supplied, cron_secret):
+            abort(403)
+        try:
+            from .cron import run_due_jobs
+            return run_due_jobs(bot)
+        except Exception:
+            app.logger.exception("cPanel cron dispatcher failed")
+            return {"status": "error"}, 500
+
 
     def gateway_request(method, payload):
         gateway_token = (os.getenv("TELEGRAM_GATEWAY_TOKEN") or "").strip()
